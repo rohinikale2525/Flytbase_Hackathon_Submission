@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlytBase BDR Agent — Mind Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0a0e1a;font-family:'Inter',sans-serif;color:#f1f5f9;overflow:hidden;}
+canvas{display:block;}
+#controls{position:fixed;top:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:100;}
+.ctrl-btn{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:#f1f5f9;padding:7px 16px;border-radius:8px;cursor:pointer;font-family:'Inter',sans-serif;font-size:13px;transition:all .2s;}
+.ctrl-btn:hover{background:rgba(59,130,246,0.2);border-color:#3b82f6;}
+#legend{position:fixed;bottom:20px;left:20px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;font-size:12px;}
+.legend-item{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.legend-dot{width:12px;height:12px;border-radius:50%;}
+#tooltip{position:fixed;background:rgba(17,24,39,0.95);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 16px;font-size:13px;max-width:280px;pointer-events:none;display:none;z-index:200;line-height:1.6;}
+#back-btn{position:fixed;top:20px;left:20px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:#94a3b8;padding:7px 16px;border-radius:8px;cursor:pointer;font-family:'Inter',sans-serif;font-size:13px;text-decoration:none;}
+#back-btn:hover{color:#3b82f6;}
+</style>
+</head>
+<body>
+<a href="/" id="back-btn">← Back to Agent</a>
+<div id="controls">
+  <button class="ctrl-btn" onclick="zoomIn()">＋ Zoom In</button>
+  <button class="ctrl-btn" onclick="zoomOut()">－ Zoom Out</button>
+  <button class="ctrl-btn" onclick="resetView()">⟳ Reset</button>
+  <button class="ctrl-btn" onclick="toggleAnim()">⏸ Pause</button>
+</div>
+<div id="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div><span>Core Input</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#06b6d4"></div><span>Stage 1: Accounts</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div><span>Stage 2: Contacts</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div><span>Stage 3: Research</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div><span>Stage 4: Emails</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div><span>Output</span></div>
+</div>
+<div id="tooltip"></div>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+
+let W, H, scale = 1, offsetX = 0, offsetY = 0, animating = true;
+let dragging = false, dragStart = {x:0,y:0}, lastOffset = {x:0,y:0};
+let t = 0;
+
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize();
+window.addEventListener('resize', ()=>{resize();draw();});
+
+const NODES = [
+  // Center
+  {id:'root', label:'Campaign Brief', sub:'Target: LATAM Mining\nRef: SQM', x:0, y:0, r:55, color:'#3b82f6', type:'root', info:'Input: Target Vertical = LATAM Mining\nReference Account = SQM (Chile)\nGoal = Book discovery calls'},
+
+  // Stage 1
+  {id:'s1', label:'Stage 1', sub:'Account\nIdentification', x:-380, y:-180, r:42, color:'#06b6d4', type:'stage', info:'AI agent analyzes 8 Latin American mining companies against SQM ICP. Scores each on scale, geography, hazard profile, and tech signals.'},
+  {id:'codelco', label:'Codelco', sub:'Chile • Score 96', x:-580, y:-300, r:28, color:'#06b6d4', type:'account', info:'World\'s largest copper producer. Post-El Teniente collapse (2025) fast-tracking autonomous inspection. Microsoft AI partnership. Zero-entry mining goal.'},
+  {id:'antofagasta', label:'Antofagasta', sub:'Chile • Score 91', x:-620, y:-160, r:28, color:'#06b6d4', type:'account', info:'Chile\'s largest private copper miner. 4 remote sites in Atacama. Centinela expansion project ongoing. Digital transformation initiative.'},
+  {id:'vale', label:'Vale S.A.', sub:'Brazil • Score 89', x:-590, y:-40, r:28, color:'#06b6d4', type:'account', info:'World\'s largest iron ore producer. 336M tonnes in 2025. Post-Brumadinho mandatory dam monitoring drives autonomous inspection need.'},
+  {id:'southcopp', label:'Southern\nCopper', sub:'Mexico/Peru • 85', x:-560, y:100, r:28, color:'#06b6d4', type:'account', info:'Grupo México subsidiary. New CEO April 2026. ISO 45001 certified. Critical Risk Registry. Tía María Peru project advancing.'},
+  {id:'antamina', label:'Antamina', sub:'Peru • Score 88', x:-380, y:-340, r:28, color:'#06b6d4', type:'account', info:'4,300m altitude copper-zinc mine. April 2025 fatal accident + safety shutdown. $2B mine life extension. New CEO Feb 2025.'},
+  {id:'icp', label:'ICP Filter', sub:'Scale + Geography\n+ Hazard Profile', x:-260, y:-280, r:32, color:'#0891b2', type:'process', info:'ICP match criteria:\n• Revenue scale similar to SQM\n• Latin American geography\n• 24/7 hazardous extraction\n• Contracted crew dependency\n• Tech adoption signals'},
+
+  // Stage 2
+  {id:'s2', label:'Stage 2', sub:'Contact\nDiscovery', x:0, y:-320, r:42, color:'#10b981', type:'stage', info:'Identifies decision-makers: Head of Operations, VP of HSE, Site Directors. Prioritizes by role relevance and outreach angle.'},
+  {id:'c1', label:'VP Operations', sub:'Priority: High', x:120, y:-440, r:28, color:'#10b981', type:'contact', info:'Top priority persona. Controls inspection budgets and operational workflows. Outreach angle: cost reduction + inspection uptime.'},
+  {id:'c2', label:'VP HSE', sub:'Priority: High', x:220, y:-380, r:28, color:'#10b981', type:'contact', info:'High priority persona. Owns safety protocols and contractor management. Outreach angle: eliminate worker exposure in hazardous zones.'},
+  {id:'c3', label:'Site Director', sub:'Priority: High', x:260, y:-270, r:28, color:'#10b981', type:'contact', info:'Decision-maker at site level. Controls operational budgets. Outreach angle: 24/7 coverage without headcount increase.'},
+  {id:'c4', label:'CEO/GM', sub:'Priority: Medium', x:160, y:-480, r:22, color:'#059669', type:'contact', info:'Strategic level contact. Useful for larger enterprise deals. Outreach angle: competitive differentiation and innovation leadership.'},
+
+  // Stage 3
+  {id:'s3', label:'Stage 3', sub:'Account\nResearch', x:380, y:-180, r:42, color:'#f59e0b', type:'stage', info:'Pulls and synthesizes public data: news, operational footprint, tech investment signals. Generates per-account research brief.'},
+  {id:'r1', label:'News Analysis', sub:'Public signals', x:530, y:-300, r:28, color:'#f59e0b', type:'research', info:'Scans recent company news for: leadership changes, safety incidents, expansion plans, digital transformation announcements.'},
+  {id:'r2', label:'Tech Signals', sub:'Adoption readiness', x:590, y:-160, r:28, color:'#f59e0b', type:'research', info:'Identifies existing tech investments: autonomous haulage, remote ops centers, AI partnerships — signals openness to drone automation.'},
+  {id:'r3', label:'Pain Points', sub:'FlytBase fit', x:560, y:-30, r:28, color:'#f59e0b', type:'research', info:'Maps operational pain to FlytBase value: contracted crew costs, inspection gaps, hazardous zone exposure, compliance needs.'},
+  {id:'r4', label:'Trigger Events', sub:'Urgency signals', x:510, y:100, r:28, color:'#f59e0b', type:'research', info:'Identifies trigger events creating urgency: safety incidents, leadership changes, expansion projects, regulatory pressure.'},
+  {id:'groq', label:'Groq AI\n(Llama 3.1)', sub:'Optional enrichment', x:470, y:-260, r:30, color:'#d97706', type:'process', info:'Optional AI enrichment layer using Groq (Llama 3.1 70B). When API key provided, generates AI-powered analysis on top of knowledge base.'},
+
+  // Stage 4
+  {id:'s4', label:'Stage 4', sub:'Email\nGeneration', x:380, y:150, r:42, color:'#8b5cf6', type:'stage', info:'Generates personalized outbound emails for each contact. Role-specific hooks, company-specific research, human-sounding copy.'},
+  {id:'e1', label:'Ops Email', sub:'Cost + Uptime angle', x:560, y:200, r:28, color:'#8b5cf6', type:'email', info:'For VP Operations: leads with inspection cost reduction and operational uptime improvements. References Anglo American as proof point.'},
+  {id:'e2', label:'HSE Email', sub:'Safety-first angle', x:580, y:310, r:28, color:'#8b5cf6', type:'email', info:'For VP HSE: leads with eliminating worker exposure in hazardous zones. References recent safety incidents where applicable.'},
+  {id:'e3', label:'Site Dir Email', sub:'Scale + Coverage', x:500, y:390, r:28, color:'#8b5cf6', type:'email', info:'For Site Directors: leads with 24/7 autonomous coverage without headcount increase. References Shell as proof point.'},
+
+  // Output
+  {id:'out', label:'Output', sub:'Account List\nContacts + Emails', x:0, y:300, r:48, color:'#ef4444', type:'output', info:'Final deliverable:\n• 8 ranked accounts with ICP reasoning\n• 20 prioritized contacts with outreach angles\n• 8 account research briefs\n• 20 personalized emails\n• JSON export for CRM loading'},
+  {id:'kb', label:'Knowledge\nBase', sub:'Real public data', x:-200, y:200, r:34, color:'#475569', type:'process', info:'Pre-researched knowledge base with real, verifiable data sourced from: company websites, SEC filings, news sources, annual reports, mining.com, bnamericas.com'},
+];
+
+const EDGES = [
+  ['root','s1'],['root','s2'],['root','s3'],['root','s4'],
+  ['root','icp'],
+  ['s1','codelco'],['s1','antofagasta'],['s1','vale'],['s1','southcopp'],['s1','antamina'],
+  ['icp','s1'],
+  ['s2','c1'],['s2','c2'],['s2','c3'],['s2','c4'],
+  ['s3','r1'],['s3','r2'],['s3','r3'],['s3','r4'],
+  ['groq','s3'],
+  ['s4','e1'],['s4','e2'],['s4','e3'],
+  ['s1','out'],['s2','out'],['s3','out'],['s4','out'],
+  ['kb','s1'],['kb','s2'],['kb','s3'],['kb','s4'],
+];
+
+const stageColors = {root:'#3b82f6',stage:'#1e40af',account:'#0e7490',contact:'#065f46',research:'#92400e',email:'#5b21b6',output:'#991b1b',process:'#374151'};
+
+function nodeById(id){ return NODES.find(n=>n.id===id); }
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(W/2+offsetX, H/2+offsetY);
+  ctx.scale(scale,scale);
+
+  // Draw edges
+  EDGES.forEach(([a,b])=>{
+    const na = nodeById(a), nb = nodeById(b);
+    if(!na||!nb) return;
+    ctx.beginPath();
+    ctx.moveTo(na.x, na.y);
+    const mx=(na.x+nb.x)/2, my=(na.y+nb.y)/2;
+    ctx.quadraticCurveTo(mx+(Math.random()*0-0), my, nb.x, nb.y);
+    const grad = ctx.createLinearGradient(na.x,na.y,nb.x,nb.y);
+    grad.addColorStop(0, na.color+'66');
+    grad.addColorStop(1, nb.color+'66');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw nodes
+  NODES.forEach(n=>{
+    const pulse = n.type==='root'? Math.sin(t*0.05)*4 : 0;
+
+    // Glow
+    const grd = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,(n.r+pulse)*2.5);
+    grd.addColorStop(0, n.color+'22');
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, (n.r+pulse)*2.5, 0, Math.PI*2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r+pulse, 0, Math.PI*2);
+    ctx.fillStyle = n.color+'28';
+    ctx.fill();
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = '#f1f5f9';
+    ctx.font = `bold ${n.r > 40 ? 13 : 11}px Inter`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = n.label.split('\n');
+    const sublines = n.sub.split('\n');
+    const totalLines = lines.length + sublines.length;
+    const lineH = 14;
+    const startY = n.y - ((totalLines-1)*lineH/2);
+    lines.forEach((l,i)=>{ ctx.fillText(l, n.x, startY+i*lineH); });
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = `${n.r > 35 ? 10 : 9}px Inter`;
+    sublines.forEach((l,i)=>{ ctx.fillText(l, n.x, startY+lines.length*lineH+i*11); });
+  });
+
+  ctx.restore();
+}
+
+function animate(){
+  if(animating) t++;
+  draw();
+  requestAnimationFrame(animate);
+}
+
+// Tooltip
+canvas.addEventListener('mousemove', e=>{
+  const mx=(e.clientX-W/2-offsetX)/scale;
+  const my=(e.clientY-H/2-offsetY)/scale;
+  const hit = NODES.find(n=>Math.hypot(n.x-mx,n.y-my)<n.r+8);
+  if(hit){
+    tooltip.style.display='block';
+    tooltip.style.left=(e.clientX+12)+'px';
+    tooltip.style.top=(e.clientY-10)+'px';
+    tooltip.innerHTML=`<strong style="color:${hit.color}">${hit.label.replace('\n',' ')}</strong><br><span style="color:#94a3b8;font-size:11px">${hit.info.replace(/\n/g,'<br>')}</span>`;
+    canvas.style.cursor='pointer';
+  } else {
+    tooltip.style.display='none';
+    canvas.style.cursor='default';
+  }
+});
+
+// Pan
+canvas.addEventListener('mousedown',e=>{dragging=true;dragStart={x:e.clientX,y:e.clientY};lastOffset={x:offsetX,y:offsetY};});
+canvas.addEventListener('mousemove',e=>{if(dragging){offsetX=lastOffset.x+(e.clientX-dragStart.x);offsetY=lastOffset.y+(e.clientY-dragStart.y);}});
+canvas.addEventListener('mouseup',()=>dragging=false);
+
+// Zoom
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  scale=Math.max(0.3,Math.min(3,scale*(e.deltaY<0?1.1:0.9)));
+},{passive:false});
+
+function zoomIn(){scale=Math.min(3,scale*1.2);}
+function zoomOut(){scale=Math.max(0.3,scale/1.2);}
+function resetView(){scale=0.85;offsetX=0;offsetY=0;}
+let _anim=true;
+function toggleAnim(){animating=!animating;document.querySelector('.ctrl-btn:last-child').textContent=animating?'⏸ Pause':'▶ Play';}
+
+resetView();
+animate();
+</script>
+</body>
+</html>
